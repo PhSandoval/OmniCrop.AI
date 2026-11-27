@@ -30,6 +30,7 @@ class JobStatus(str, Enum):
 class JobRecord:
     job_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     job_type: str = "generic"
+    owner_user_id: Optional[str] = None
     status: JobStatus = JobStatus.PENDING
     progress: float = 0.0
     message: str = "Tarefa registrada na fila de processamento."
@@ -79,6 +80,7 @@ class JobManager:
         job_type: str,
         task_fn: Callable[..., Dict[str, Any]],
         payload: Optional[Dict[str, Any]] = None,
+        owner_user_id: Optional[str] = None,
         *args: Any,
         **kwargs: Any,
     ) -> JobRecord:
@@ -88,6 +90,7 @@ class JobManager:
         """
         job = JobRecord(
             job_type=job_type,
+            owner_user_id=owner_user_id,
             payload=payload or {},
         )
         with self._lock:
@@ -179,10 +182,17 @@ class JobManager:
             return job
         return None
 
-    def list_jobs(self, limit: int = 50, status: Optional[str] = None) -> List[JobRecord]:
-        """Lista histórico de jobs com filtro opcional por status."""
+    def list_jobs(
+        self,
+        limit: int = 50,
+        status: Optional[str] = None,
+        owner_user_id: Optional[str] = None,
+    ) -> List[JobRecord]:
+        """Lista histórico de jobs com filtros opcionais por status e proprietário."""
         with self._lock:
             all_jobs = list(self._jobs.values())
+        if owner_user_id is not None:
+            all_jobs = [j for j in all_jobs if j.owner_user_id == owner_user_id]
         if status:
             all_jobs = [j for j in all_jobs if j.status.value == status]
         all_jobs.sort(key=lambda j: j.created_at, reverse=True)

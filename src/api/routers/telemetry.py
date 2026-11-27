@@ -2,13 +2,15 @@
 Endpoints para Ingestão e Processamento de Telemetria de Sensores IoT no Campo.
 """
 from datetime import datetime, timezone
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from infra.simulate_iot_sensors import IoTTelemetryPayload, upload_iot_telemetry_to_azure
+from src.api.dependencies import require_iot_api_key
 from src.api.schemas.telemetry import (
     IoTTelemetryIngestRequest,
     IoTTelemetryIngestResponse,
 )
+from src.core.logger import logger
 
 router = APIRouter()
 
@@ -23,7 +25,10 @@ router = APIRouter()
         "temperatura e molhamento foliar) e persiste o lote particionado na Camada Bronze da Azure Blob Storage."
     ),
 )
-def ingest_iot_telemetry(req: IoTTelemetryIngestRequest) -> IoTTelemetryIngestResponse:
+def ingest_iot_telemetry(
+    req: IoTTelemetryIngestRequest,
+    _: None = Depends(require_iot_api_key),
+) -> IoTTelemetryIngestResponse:
     if not req.readings:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -62,8 +67,9 @@ def ingest_iot_telemetry(req: IoTTelemetryIngestRequest) -> IoTTelemetryIngestRe
             backup_local=True,
             message="Telemetria de campo ingerida na Camada Bronze com sucesso.",
         )
-    except Exception as e:
+    except Exception:
+        logger.error("Falha ao persistir telemetria IoT na Camada Bronze.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Falha ao persistir telemetria IoT na Camada Bronze: {e}",
+            detail="Falha ao persistir telemetria IoT na Camada Bronze.",
         )

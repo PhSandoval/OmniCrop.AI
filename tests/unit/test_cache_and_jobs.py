@@ -299,7 +299,11 @@ def test_job_manager_cancellation_and_listing():
     # Tentativa de cancelar job inexistente
     assert jm.cancel_job("invalid-job-id") is False
 
-    # Listagem de jobs e filtro por status
+    # Listagem de jobs e filtro por status e proprietário
+    job_owned = jm.submit_job(job_type="owned_task", task_fn=slow_task, owner_user_id="owner-1")
+    jobs_owner = jm.list_jobs(limit=10, owner_user_id="owner-1")
+    assert [j.job_id for j in jobs_owner] == [job_owned.job_id]
+
     jobs_all = jm.list_jobs(limit=10)
     assert len(jobs_all) >= 1
 

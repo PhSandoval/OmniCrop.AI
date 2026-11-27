@@ -18,7 +18,20 @@ trace_id_ctx: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("tr
 farm_id_ctx: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("farm_id", default=None)
 user_id_ctx: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("user_id", default=None)
 
-_SENSITIVE_KEY_SUBSTRINGS = ("token", "password", "secret", "api_key", "authorization", "auth_token")
+_SENSITIVE_KEY_SUBSTRINGS = (
+    "token",
+    "password",
+    "secret",
+    "api_key",
+    "authorization",
+    "auth_token",
+    "connection_string",
+    "conn_str",
+    "supabase_key",
+    "cookie",
+    "jwt",
+    "smtp_pass",
+)
 
 
 def mask_sensitive_payload(data: Any) -> Any:

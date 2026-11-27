@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from src.api.dependencies import AuthContext, get_auth_context
 from src.api.schemas.farm import FarmCreate, FarmResponse, FarmUpdate
 from src.core.crop_config import normalize_crop_id
+from src.core.logger import logger
 from src.data.db import (
     delete_farm,
     get_latest_farm_gold_kpi,
@@ -100,10 +101,11 @@ def create_farm(
             crop_id=resolved_crop_id,
             boundary_geojson=farm_in.boundary_geojson,
         )
-    except Exception as e:
+    except Exception:
+        logger.error("Erro ao inserir fazenda no banco de dados.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Erro ao inserir fazenda no banco de dados: {e}",
+            detail="Erro ao inserir fazenda no banco de dados.",
         )
 
 
@@ -149,10 +151,11 @@ def update_farm_endpoint(
             "farm_id": farm_id,
             "updated_fields": list(update_data.keys()),
         }
-    except Exception as e:
+    except Exception:
+        logger.error("Erro ao atualizar fazenda no banco de dados.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Erro ao atualizar fazenda: {e}",
+            detail="Erro ao atualizar fazenda.",
         )
 
 
@@ -189,10 +192,11 @@ def delete_farm_endpoint(
             "farm_id": farm_id,
             "message": "Fazenda excluída com sucesso.",
         }
-    except Exception as e:
+    except Exception:
+        logger.error("Erro ao excluir fazenda no banco de dados.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Erro ao excluir fazenda: {e}",
+            detail="Erro ao excluir fazenda.",
         )
 
 

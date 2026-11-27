@@ -7,6 +7,7 @@ from src.api.schemas.mlops import (
     DataDriftStatusResponse,
     FeatureDriftDetail,
 )
+from src.core.logger import logger
 from src.mlops.data_drift import detect_data_drift
 
 router = APIRouter()
@@ -48,10 +49,11 @@ def get_drift_status(
             psi_threshold=psi_threshold,
             p_value_threshold=p_value_threshold,
         )
-    except Exception as e:
+    except Exception:
+        logger.error("Falha ao executar auditoria de Data Drift.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Falha ao executar auditoria de Data Drift: {e}",
+            detail="Falha ao executar auditoria de Data Drift.",
         )
 
     metrics_mapped = {}

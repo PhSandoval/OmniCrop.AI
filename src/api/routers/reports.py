@@ -10,6 +10,7 @@ from src.api.schemas.report import (
     ReportGenerateRequest,
     ReportGenerateResponse,
 )
+from src.core.logger import logger
 from src.data.db import log_audit_event
 from src.reports.pdf import generate_pdf_report
 
@@ -57,10 +58,11 @@ def generate_pdf_report_endpoint(
             )
         except Exception:
             pass
-    except Exception as e:
+    except Exception:
+        logger.error("Falha ao gerar relatório executivo em PDF.", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Falha ao gerar relatório executivo em PDF: {e}",
+            detail="Falha ao gerar relatório executivo em PDF.",
         )
 
     clean_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", req.farm_name).lower()

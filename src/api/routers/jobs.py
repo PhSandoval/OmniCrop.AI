@@ -44,6 +44,7 @@ def submit_batch_kpis_job(
         job_type="batch_kpis",
         task_fn=task_batch_kpis,
         payload=request.model_dump(),
+        owner_user_id=auth_ctx.user_id,
         farm_ids=request.farm_ids,
         crop_id=request.crop_id,
         lat=request.lat,
@@ -85,6 +86,7 @@ def submit_batch_reports_job(
         job_type="batch_reports",
         task_fn=task_batch_reports,
         payload=request.model_dump(),
+        owner_user_id=auth_ctx.user_id,
         farm_ids=request.farm_ids,
         crop_id=request.crop_id,
     )
@@ -124,6 +126,7 @@ def submit_batch_retrain_job(
         job_type="model_retrain",
         task_fn=task_batch_retrain,
         payload=request.model_dump(),
+        owner_user_id=auth_ctx.user_id,
         crops=request.crops,
     )
     try:
@@ -153,12 +156,20 @@ def submit_batch_retrain_job(
     summary="Consultar status de background job",
     description="Recupera o progresso percentual, status e payload de resultados de um job em processamento ou finalizado.",
 )
-def get_job_status(job_id: str) -> JobStatusResponse:
+def get_job_status(
+    job_id: str,
+    auth_ctx: AuthContext = Depends(get_auth_context),
+) -> JobStatusResponse:
     job = job_manager.get_job(job_id)
     if not job:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Job com identificador '{job_id}' não foi encontrado.",
+        )
+    if job.owner_user_id and job.owner_user_id != auth_ctx.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso negado a este job.",
         )
     return JobStatusResponse(**job.to_dict())
 
@@ -178,6 +189,11 @@ def cancel_job(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Job com identificador '{job_id}' não foi encontrado.",
+        )
+    if job.owner_user_id and job.owner_user_id != auth_ctx.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso negado a este job.",
         )
     success = job_manager.cancel_job(job_id)
     if not success:
@@ -210,8 +226,9 @@ def cancel_job(
 def list_jobs(
     job_status: Optional[str] = Query(default=None, alias="status", description="Filtrar por status do job"),
     limit: int = Query(default=50, ge=1, le=200, description="Limite máximo de itens"),
+    auth_ctx: AuthContext = Depends(get_auth_context),
 ) -> JobListResponse:
-    jobs = job_manager.list_jobs(limit=limit, status=job_status)
+    jobs = job_manager.list_jobs(limit=limit, status=job_status, owner_user_id=auth_ctx.user_id)
     return JobListResponse(
         jobs=[JobStatusResponse(**j.to_dict()) for j in jobs],
         total=len(jobs),

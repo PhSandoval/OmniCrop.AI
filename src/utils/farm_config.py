@@ -1,6 +1,7 @@
 import streamlit as st
 import json
 from pathlib import Path
+from src.core.logger import logger
 
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "data" / "farm_config.json"
 
@@ -9,7 +10,7 @@ def get_user_farms_db():
         try:
             from src.data.db import get_user_farms
             return get_user_farms(st.session_state['user'].id)
-        except:
+        except Exception:
             pass
     return []
 
@@ -36,7 +37,7 @@ def load_config() -> dict | None:
                     from src.data.db import delete_farm
                     delete_farm(f["id"], st.session_state['user'].id)
                     deleted_any = True
-                except:
+                except Exception:
                     pass
         st.session_state['cleaned_up_nova_fazenda'] = True
         if deleted_any:
@@ -99,8 +100,9 @@ def save_config(config: dict) -> None:
                 st.session_state['active_farm'] = config
                 st.session_state['user_farms'] = get_user_farms_db()
                 return
-        except Exception as e:
-            st.error(f"Erro ao salvar na nuvem: {e}")
+        except Exception:
+            logger.error("Erro ao salvar configurações da fazenda na nuvem.", exc_info=True)
+            st.error("Erro ao salvar configurações na nuvem. Tente novamente.")
 
     if 'active_farm' in st.session_state and st.session_state['active_farm']:
         st.session_state['active_farm'].update(config)

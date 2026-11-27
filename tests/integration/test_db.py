@@ -289,23 +289,26 @@ def test_update_farm_crop_id_schema_fallback(mock_get_sb):
     mock_client.table.return_value = mock_table
     mock_get_sb.return_value = mock_client
 
-    # 1. Falha com crop_id e recupera retirando crop_id
+    # 1. Falha com crop_id e webhook_url ausentes e recupera retirando colunas opcionais
     call_count = 0
     def mock_update_side_effect(payload):
         nonlocal call_count
         call_count += 1
         mock_query = MagicMock()
-        if "crop_id" in payload:
-            mock_query.eq.return_value.eq.return_value.execute.side_effect = Exception("Could not find the 'crop_id' column")
+        if "crop_id" in payload or "webhook_url" in payload:
+            mock_query.eq.return_value.eq.return_value.execute.side_effect = Exception(
+                "Could not find the 'crop_id' and 'webhook_url' column"
+            )
         else:
             mock_query.eq.return_value.eq.return_value.execute.return_value = MagicMock(data=[payload])
         return mock_query
 
     mock_table.update.side_effect = mock_update_side_effect
 
-    res = update_farm("f1", "u1", {"tipo_cultura": "Café", "area_ha": 50.0})
+    res = update_farm("f1", "u1", {"tipo_cultura": "Café", "area_ha": 50.0, "webhook_url": "https://discord.com/api/webhooks/x"})
     assert res.data[0]["tipo_cultura"] == "Café"
     assert "crop_id" not in res.data[0]
+    assert "webhook_url" not in res.data[0]
     assert call_count == 2
 
     # 2. Outra exceção qualquer sem 'crop_id' é re-lançada

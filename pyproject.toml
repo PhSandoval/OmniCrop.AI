@@ -54,7 +54,6 @@ omit = [
     "app.py",
     "src/ui/*",
     "src/models/train_all_crops.py",
-    "infra/train_all_crops.py",
     "src/pipelines/spark/silver_pipeline.py",
     "src/pipelines/spark/gold_batch_job.py",
     "src/pipelines/spark/spark_session.py",

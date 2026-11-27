@@ -1,5 +1,8 @@
 name: Ingestão Diária - Azure Blob Storage & MLOps
 
+permissions:
+  contents: read
+
 on:
   schedule:
     # Roda todos os dias às 4:00 AM UTC (1:00 AM horário de Brasília)

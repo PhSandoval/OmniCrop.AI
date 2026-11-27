@@ -104,6 +104,8 @@ def render_auth_page():
                             res = login_user(email.strip(), password)
                             st.session_state['user'] = res.user
                             st.session_state['access_token'] = res.session.access_token
+                            from src.utils.analytics import track_event, EVENT_LOGIN
+                            track_event(EVENT_LOGIN, user=res.user)
 
                             # Migrate guest farm if one was pending
                             if st.session_state.get('guest_pending_farm'):
@@ -169,6 +171,8 @@ def render_auth_page():
                     try:
                         with st.spinner("Criando conta..."):
                             res = register_user(email.strip(), password)
+                            from src.utils.analytics import track_event, EVENT_REGISTER
+                            track_event(EVENT_REGISTER)
                             st.success(
                                 "Conta criada com sucesso! Verifique sua caixa de entrada "
                                 "(e spam) e confirme seu e-mail antes de fazer login."

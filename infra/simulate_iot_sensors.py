@@ -14,6 +14,7 @@ import argparse
 import io
 import json
 import os
+import re
 import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -212,7 +213,7 @@ def upload_iot_telemetry_to_azure(
     year = now.strftime("%Y")
     month = now.strftime("%m")
     execution_date = now.strftime("%Y%m%d_%H%M%S")
-    clean_device = payload.device_id.replace(" ", "_").lower()
+    clean_device = re.sub(r"[^a-zA-Z0-9_\-]", "_", payload.device_id).lower()
 
     blob_path = f"bronze/iot_telemetry/year={year}/month={month}/telemetry_{execution_date}_{clean_device}.json"
     json_bytes = payload.to_json(indent=2).encode("utf-8")

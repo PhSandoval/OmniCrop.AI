@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS public.fazendas (
 
 -- Migração idempotente para ambientes já existentes:
 ALTER TABLE public.fazendas ADD COLUMN IF NOT EXISTS crop_id VARCHAR(50) DEFAULT 'sugarcane';
+ALTER TABLE public.fazendas ADD COLUMN IF NOT EXISTS receber_alertas BOOLEAN DEFAULT true;
+ALTER TABLE public.fazendas ADD COLUMN IF NOT EXISTS webhook_url TEXT DEFAULT '';
 
 -- Habilita Row Level Security na tabela fazendas
 ALTER TABLE public.fazendas ENABLE ROW LEVEL SECURITY;
@@ -143,22 +145,92 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 -- Remove políticas anteriores caso existam
 DROP POLICY IF EXISTS "Usuários consultam apenas seus próprios logs de auditoria" ON public.audit_logs;
 DROP POLICY IF EXISTS "Inserção permitida para autenticados e service_role" ON public.audit_logs;
+DROP POLICY IF EXISTS "Usuários inserem apenas seus próprios logs de auditoria" ON public.audit_logs;
+DROP POLICY IF EXISTS "Service role tem acesso total a audit_logs" ON public.audit_logs;
 
--- Políticas de RLS para auditoria
+-- Políticas de RLS estritas para auditoria (impede falsificação de user_id cruzado)
+-- 3.1 Operações administrativas e pipelines em background via service_role:
+CREATE POLICY "Service role tem acesso total a audit_logs"
+ON public.audit_logs
+FOR ALL
+TO service_role
+USING (true)
+WITH CHECK (true);
+
+-- 3.2 Leitura isolada por proprietário autenticado (LGPD):
 CREATE POLICY "Usuários consultam apenas seus próprios logs de auditoria"
 ON public.audit_logs
 FOR SELECT
 TO authenticated
 USING (user_id = auth.uid());
 
-CREATE POLICY "Inserção permitida para autenticados e service_role"
+-- 3.3 Inserção restrita ao próprio usuário autenticado (anti-spoofing):
+CREATE POLICY "Usuários inserem apenas seus próprios logs de auditoria"
 ON public.audit_logs
 FOR INSERT
-TO authenticated, service_role
-WITH CHECK (true);
+TO authenticated
+WITH CHECK (user_id = auth.uid());
 
 -- Índices para consultas de auditoria
 CREATE INDEX IF NOT EXISTS idx_audit_logs_user_id ON public.audit_logs(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_farm_id ON public.audit_logs(farm_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON public.audit_logs(action);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON public.audit_logs(created_at DESC);
+
+
+-- ==============================================================================
+-- 4. TELEMETRIA DE ACESSOS (PAINEL ADMINISTRATIVO) - SITE_VISITS & ADMIN_USERS
+-- IP armazenado apenas como hash salgado (LGPD). Leitura restrita a administradores.
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.admin_users (
+    email TEXT PRIMARY KEY
+);
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
+-- Sem políticas para anon/authenticated: tabela gerenciada apenas pelo SQL Editor / service_role.
+-- Cadastre o administrador com: INSERT INTO public.admin_users (email) VALUES ('seu@email.com');
+
+CREATE TABLE IF NOT EXISTS public.site_visits (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    session_id VARCHAR(64) NOT NULL,
+    event_type VARCHAR(20) NOT NULL CHECK (event_type IN ('visit', 'demo_start', 'login', 'register')),
+    user_id UUID,
+    user_email VARCHAR(255),
+    ip_hash VARCHAR(64),
+    user_agent VARCHAR(200),
+    referrer VARCHAR(200),
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE public.site_visits ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Qualquer visitante registra evento de acesso" ON public.site_visits;
+DROP POLICY IF EXISTS "Administradores leem metricas de acesso" ON public.site_visits;
+DROP POLICY IF EXISTS "Service role tem acesso total a site_visits" ON public.site_visits;
+
+-- Visitantes (anon) e usuários logados podem apenas INSERIR eventos
+CREATE POLICY "Qualquer visitante registra evento de acesso"
+ON public.site_visits
+FOR INSERT
+TO anon, authenticated
+WITH CHECK (user_id IS NULL OR user_id = auth.uid());
+
+-- Somente administradores cadastrados em admin_users podem LER
+CREATE POLICY "Administradores leem metricas de acesso"
+ON public.site_visits
+FOR SELECT
+TO authenticated
+USING (
+    EXISTS (
+        SELECT 1 FROM public.admin_users a WHERE a.email = (auth.jwt() ->> 'email')
+    )
+);
+
+CREATE POLICY "Service role tem acesso total a site_visits"
+ON public.site_visits
+FOR ALL
+TO service_role
+USING (true)
+WITH CHECK (true);
+
+CREATE INDEX IF NOT EXISTS idx_site_visits_created_at ON public.site_visits(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_visits_session_id ON public.site_visits(session_id);

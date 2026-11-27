@@ -1,4 +1,7 @@
 # 🚜 OmniCrop AI — Enterprise Big Data Lakehouse Architecture
+
+[⬅️ Voltar ao Índice de Documentação](README.md)
+
 > **Documento Técnico de Engenharia & Pitch de Escalabilidade para Grandes Usinas e AgTechs**  
 > *Autor: Equipe de Engenharia OmniCrop AI*  
 > *Versão: 2.0 (Medallion Lakehouse + PySpark Distributed Engine)*

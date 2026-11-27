@@ -1,0 +1,42 @@
+# ==============================================================================
+# OmniCrop AI — Docker Ignore (Security & Build Optimization)
+# Impede o empacotamento de segredos, histórico Git, venv e dados brutos na imagem
+# ==============================================================================
+
+# Segredos e credenciais locais (CRÍTICO)
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Controle de versão e CI
+.git/
+.github/
+.gitignore
+.gitattributes
+.devcontainer/
+
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+.coverage.*
+*.egg-info/
+dist/
+build/
+src/models/.cache/
+.cache/
+
+# Dados locais, bancos SQLite e telemetria temporária
+data/
+*.db
+*.sqlite*
+
+# Testes e documentação pesada (não necessários no runtime do container)
+tests/
+docs/
+.DS_Store
+Thumbs.db

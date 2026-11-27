@@ -47,11 +47,12 @@ IA do OmniCrop AI
         return False
 
 def is_safe_webhook_url(url: str) -> bool:
-    """Valida se a URL de webhook é segura (HTTPS/HTTP sem IPs privados/locais) prevenindo SSRF."""
+    """Valida se a URL de webhook é segura (HTTPS/HTTP sem IPs privados/locais), prevenindo SSRF e DNS rebinding."""
     if not url or not isinstance(url, str):
         return False
     from urllib.parse import urlparse
     import ipaddress
+    import socket
     try:
         parsed = urlparse(url.strip())
         if parsed.scheme not in ("http", "https"):
@@ -66,7 +67,22 @@ def is_safe_webhook_url(url: str) -> bool:
             if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
                 return False
         except ValueError:
-            pass  # hostname é domínio DNS
+            # hostname é domínio DNS: resolve IPs e bloqueia se algum apontar para rede privada/interna
+            try:
+                addr_infos = socket.getaddrinfo(hostname, None)
+            except socket.gaierror:
+                return False
+            if not addr_infos:
+                return False
+            for info in addr_infos:
+                resolved_ip = ipaddress.ip_address(info[4][0].split("%")[0])
+                if (
+                    resolved_ip.is_private
+                    or resolved_ip.is_loopback
+                    or resolved_ip.is_link_local
+                    or resolved_ip.is_reserved
+                ):
+                    return False
         return True
     except Exception:
         return False
@@ -94,7 +110,7 @@ def send_webhook_alert(webhook_url: str, farm_name: str, alertas: list[str], ndv
         }
         
     try:
-        r = requests.post(webhook_url, json=payload, timeout=6)
+        r = requests.post(webhook_url, json=payload, timeout=6, allow_redirects=False)
         return r.status_code in [200, 204]
     except Exception as e:
         print(f"Erro ao enviar webhook: {e}")
@@ -132,10 +148,18 @@ def run_daily_cron():
     # Busca todos os usuarios (precisa de secret service role, mas assumimos permissao de admin aqui)
     try:
         users = supabase.auth.admin.list_users()
-    except:
+    except Exception:
         # Fallback para desenvolvimento sem admin_role
         print("Mockando usuarios...")
         users = [{"id": "user123", "email": "diretor@usina.com"}]
+
+    user_email_map: dict[str, str] = {}
+    user_list = getattr(users, "users", users) or []
+    for u in user_list:
+        uid = u.get("id") if isinstance(u, dict) else getattr(u, "id", None)
+        uemail = u.get("email") if isinstance(u, dict) else getattr(u, "email", None)
+        if uid and uemail:
+            user_email_map[str(uid)] = str(uemail)
         
     # Busca todas as fazendas registradas
     res = supabase.table("fazendas").select("*").execute()
@@ -151,17 +175,21 @@ def run_daily_cron():
             payload = build_payload(today)
             resultado = get_prediction(payload)
             
-            # 3. Dispara e-mail se houver alertas de risco (e se estiver ativo para a fazenda)
+            # 3. Dispara alertas se houver riscos (e se estiver ativo para a fazenda)
             alertas = resultado.get("fatores_de_risco_identificados", [])
             if len(alertas) > 0:
                 if farm.get('receber_alertas', True) == False:
                     print(f"🔕 Avisos desativados pelo usuario para {farm['farm_name']}. Pulando...")
                     continue
 
-                print(f"⚠️ {len(alertas)} alertas disparados! Enviando e-mail...")
-                # Procura o email do dono da fazenda
-                email_dono = "mock@email.com" # Exemplo
-                send_alert_email(email_dono, farm['farm_name'], alertas)
+                print(f"⚠️ {len(alertas)} alertas disparados! Despachando notificações...")
+                webhook_url = farm.get("webhook_url")
+                if webhook_url:
+                    send_webhook_alert(webhook_url, farm["farm_name"], alertas)
+
+                email_dono = user_email_map.get(str(farm.get("user_id", "")))
+                if email_dono:
+                    send_alert_email(email_dono, farm['farm_name'], alertas)
             else:
                 print("✅ Tudo OK. Sem alertas para enviar.")
                 

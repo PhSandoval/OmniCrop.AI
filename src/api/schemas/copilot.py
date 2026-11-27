@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 class CopilotAskRequest(BaseModel):
     """Payload de consulta ao Assistente de Manejo Agronômico."""
-    question: str = Field(..., min_length=2, description="Pergunta ou instrução técnica do agrônomo/gestor")
+    question: str = Field(..., min_length=2, max_length=2000, description="Pergunta ou instrução técnica do agrônomo/gestor")
     farm_id: Optional[str] = Field(default=None, description="Identificador da fazenda no Supabase")
     farm_name: str = Field(default="Fazenda Modelo", description="Nome da propriedade ou talhão")
     crop_id: str = Field(default="sugarcane", description="Identificador canônico da cultura agrícola")

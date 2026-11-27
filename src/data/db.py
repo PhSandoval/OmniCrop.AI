@@ -116,6 +116,9 @@ def update_farm_boundary(farm_id, user_id, boundary_geojson, access_token=None):
     supabase = get_supabase(access_token)
     return supabase.table("fazendas").update({"boundary_geojson": boundary_geojson}).eq("id", farm_id).eq("user_id", user_id).execute()
 
+_OPTIONAL_FARM_COLS = ("crop_id", "webhook_url", "receber_alertas")
+
+
 def update_farm(farm_id, user_id, update_data, access_token=None):
     supabase = get_supabase(access_token)
     payload = dict(update_data)
@@ -131,10 +134,13 @@ def update_farm(farm_id, user_id, update_data, access_token=None):
     try:
         return supabase.table("fazendas").update(payload).eq("id", farm_id).eq("user_id", user_id).execute()
     except Exception as e:
-        if "crop_id" in str(e) and "crop_id" in payload:
-            payload_no_crop = dict(payload)
-            payload_no_crop.pop("crop_id", None)
-            return supabase.table("fazendas").update(payload_no_crop).eq("id", farm_id).eq("user_id", user_id).execute()
+        err_msg = str(e)
+        missing_cols = [col for col in _OPTIONAL_FARM_COLS if col in err_msg and col in payload]
+        if missing_cols:
+            payload_fallback = dict(payload)
+            for col in missing_cols:
+                payload_fallback.pop(col, None)
+            return supabase.table("fazendas").update(payload_fallback).eq("id", farm_id).eq("user_id", user_id).execute()
         raise
 
 def delete_farm(farm_id, user_id, access_token=None):

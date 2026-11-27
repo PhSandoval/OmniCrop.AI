@@ -56,16 +56,21 @@ with col_pref:
     col_btn_save, col_btn_test = st.columns([1, 1])
     with col_btn_save:
         if st.button("Salvar Preferências", type="primary", use_container_width=True):
-            if cfg:
+            from src.utils.daily_alerts import is_safe_webhook_url
+
+            clean_webhook = (webhook_url or "").strip()
+            if clean_webhook and not is_safe_webhook_url(clean_webhook):
+                st.error("URL de Webhook inválida ou insegura. Utilize um endereço HTTPS público.")
+            elif cfg:
                 update_data_db = {
                     "alert_amarelo": ndvi_medio_lim,
                     "alert_vermelho": ndvi_critico_lim,
                     "chuva_critica": deficit_lim,
-                    "gda_critico": dias_calor_lim
+                    "gda_critico": dias_calor_lim,
+                    "receber_alertas": receber_alertas,
+                    "webhook_url": clean_webhook,
                 }
                 cfg.update(update_data_db)
-                cfg["receber_alertas"] = receber_alertas
-                cfg["webhook_url"] = webhook_url
                 st.session_state['active_farm'] = cfg
                 if st.session_state.get('is_guest'):
                     st.success("Configurações atualizadas para esta sessão demo!")
@@ -79,13 +84,13 @@ with col_pref:
                                 entity_type="farm_config",
                                 entity_id=str(cfg["id"]),
                                 farm_id=str(cfg["id"]),
-                                details=update_data_db,
+                                details={k: v for k, v in update_data_db.items() if k != "webhook_url"},
                                 access_token=st.session_state.get('access_token'),
                             )
                         except Exception:
                             pass
                         st.success("Configurações de sistema salvas com sucesso!")
-                    except Exception as e:
+                    except Exception:
                         st.error("Erro ao salvar no banco de dados. Tente novamente.")
 
     with col_btn_test:
@@ -124,8 +129,22 @@ with col_conta:
         
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("Sair do Sistema (Logout)", type="primary"):
+            try:
+                from src.data.db import get_supabase
+                get_supabase().auth.sign_out()
+            except Exception:
+                pass
+            try:
+                from streamlit_cookies_controller import CookieController
+                controller = CookieController()
+                controller.remove('sb-access-token')
+                controller.remove('sb-refresh-token')
+            except Exception:
+                pass
             st.session_state['user'] = None
             st.session_state['show_login'] = False
             st.session_state['active_farm'] = None
+            st.session_state['user_farms'] = None
             st.session_state['access_token'] = None
+            st.session_state['show_landing'] = True
             st.switch_page("app.py")

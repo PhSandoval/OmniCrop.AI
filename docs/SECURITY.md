@@ -1,40 +1,53 @@
-# 🛡️ Política de Segurança — OmniCrop AI
+# 🛡️ Política de Segurança & Governança — OmniCrop AI
 
-Este documento descreve as práticas de segurança, como reportar vulnerabilidades de forma responsável e as medidas defensivas implementadas no **OmniCrop AI**.
+[⬅️ Voltar ao Índice de Documentação](README.md)
+
+Este documento descreve a política de reporte responsável de vulnerabilidades, os controles defensivos efetivamente implementados no **OmniCrop AI** e as diretrizes operacionais de segurança.
 
 ---
 
 ## 1. Versões Suportadas
 
-Apenas a versão ativa na branch `main` e em execução no ambiente de produção recebe atualizações e correções ativas de segurança:
+Apenas a versão ativa na branch `main` recebe atualizações e correções contínuas de segurança:
 
-| Versão / Componente | Suporte | Ambiente |
-|---|:---:|---|
-| **v2.0 (Streamlit Web)** | ✅ Ativo | [omnicropai.streamlit.app](https://omnicropai.streamlit.app) |
-| **API RESTful (FastAPI)** | ✅ Ativo | Microsserviço local / container |
-| **Versões legadas** | ❌ Não suportadas | N/A |
-
----
-
-## 2. Reportando uma Vulnerabilidade
-
-Se você identificou uma potencial falha de segurança no OmniCrop AI:
-
-1. **Não abra uma issue pública** no GitHub com detalhes que possam expor o projeto.
-2. Utilize a funcionalidade nativa de **[Private Vulnerability Reporting](https://github.com/PhSandoval/OmniCrop.AI/security/advisories/new)** na aba *Security* deste repositório no GitHub para enviar os detalhes técnicos e passos de reprodução (PoC) de forma confidencial.
-3. Avaliaremos o relato e aplicaremos as correções necessárias diretamente na branch principal.
-
-> **Importante:** Por favor, realize testes de forma ética e responsável, sem executar ataques de negação de serviço (DoS/DDoS) e sem tentar acessar ou adulterar dados de outros usuários.
+| Componente | Suporte | Ambiente de Referência |
+| :--- | :---: | :--- |
+| **OmniCrop Web (Streamlit v2.0)** | ✅ Ativo | [omnicropai.streamlit.app](https://omnicropai.streamlit.app) |
+| **Headless REST API (FastAPI v1.0)** | ✅ Ativo | Container / Microsserviço |
+| **Versões anteriores / legadas** | ❌ Encerrado | N/A |
 
 ---
 
-## 3. Medidas de Proteção Implementadas no Projeto
+## 2. Reporte Responsável de Vulnerabilidades
 
-O OmniCrop AI adota práticas defensivas em código (*Defense-in-Depth*) para garantir integridade e isolamento de dados:
+Caso identifique uma falha de segurança no projeto:
 
-* **Auditoria de Dependências (SCA):** Verificação contínua no pipeline de CI com `pip-audit`, bloqueando dependências com vulnerabilidades conhecidas (CVEs).
-* **Validação Estrita de Dados (Pydantic v2):** Schemas de entrada barram dados corrompidos ou maliciosos em contratos de API e na ingestão de telemetria.
-* **Mitigação de SSRF (Server-Side Request Forgery):** Bloqueio de requisições para endereços IP privados, de loopback e link-local (`127.0.0.1`, `192.168.x.x`, `10.x.x.x`) nos disparos de webhooks de alerta.
-* **Proteção contra Stored XSS e Injeções:** Sanitização com `html.escape()` na exibição de dados de propriedades e cabeçalhos no frontend.
-* **Isolamento Multi-Tenant (RLS):** Toda comunicação com o banco de dados Supabase PostgreSQL utiliza Row-Level Security (RLS) baseada no token JWT do usuário ativo, impedindo acesso cruzado entre fazendas.
-* **Mascaramento em Logs:** O formatador estruturado `StructuredJsonFormatter` ofusca chaves sensíveis (`password`, `token`, `secret`, `api_key`) nos registros do sistema.
+1. **Não abra uma issue pública** contendo detalhes técnicos ou passos de exploração.
+2. Utilize o canal confidencial **[Private Vulnerability Reporting](https://github.com/PhSandoval/OmniCrop.AI/security/advisories/new)** na aba *Security* do repositório no GitHub.
+3. Inclua o componente afetado, impacto estimado e passos mínimos para verificação segura.
+
+> **Diretriz Ética:** Não realize testes de negação de serviço (DoS/DDoS), varreduras automatizadas agressivas contra a instância pública ou tentativas de acesso a dados de terceiros.
+
+---
+
+## 3. Controles Defensivos Ativos no Código
+
+- **Isolamento Multi-Tenant no Banco de Dados (RLS):** Políticas estritas no Supabase PostgreSQL (`infra/sql/supabase_schema.sql`) garantem que `fazendas`, `kpis_gold` e `audit_logs` exijam correspondência criptográfica com `auth.uid()` para usuários autenticados.
+- **Auditoria Contínua de Dependências (SCA):** Gate automatizado com `pip-audit` em `.github/workflows/ci.yml` contra vulnerabilidades conhecidas (CVEs), sob permissões mínimas (`contents: read`).
+- **Validação de Contratos e Limites Físicos (Pydantic v2):** Limites estritos de plausibilidade termodinâmica, tamanho de lote IoT (`max_length=1000`), tamanho de prompts no Copilot (`max_length=2000`) e sanitização contra *Path Traversal* em identificadores de hardware (`infra/simulate_iot_sensors.py`).
+- **Prevenção de XSS no Frontend:** Escapamento HTML sistemático (`html.escape()`) na renderização de nomes de fazendas, municípios e cabeçalhos customizados.
+- **Segurança de Containers e Segredos:**
+  - `.dockerignore` e `.gitignore` bloqueiam o empacotamento ou versionamento de `.env`, `.streamlit/secrets.toml` e artefatos locais;
+  - Execução do container sob usuário dedicado sem privilégios (`appuser`, UID `10001`) e bind local restrito (`127.0.0.1`) para o Redis no `docker-compose.yml`;
+  - Mascaramento recursivo no `JSONFormatter` (`src/core/logger.py`) para chaves sensíveis (`token`, `password`, `secret`, `api_key`, `connection_string`, `supabase_key`, `cookie`, `jwt`).
+- **Encerramento Completo de Sessão:** Limpeza explícita de tokens em sessão, revogação no Supabase Auth e remoção de cookies no fluxo de logout.
+
+---
+
+## 4. Recomendações de Hardening para Deploy Corporativo da API REST
+
+Ao expor o microsserviço FastAPI (`src/api/`) diretamente na internet pública (fora de rede privada/VPN), recomenda-se habilitar na camada de gateway/aplicação:
+1. **Validação Criptográfica Estrita de JWT:** Verificação da assinatura do Bearer Token contra o JWKS/JWT Secret do Supabase em `src/api/dependencies.py` e bloqueio (`HTTP 401/403`) de requisições anônimas em rotas de escrita/administração.
+2. **Autenticação M2M para Gateways IoT:** Exigência de chave de API ou mTLS no endpoint `POST /api/v1/telemetry/iot`.
+3. **Resolução DNS Anti-Rebinding em Webhooks:** Validação do IP resolvido via `socket.getaddrinfo()` e `allow_redirects=False` em `src/utils/daily_alerts.py`.
+4. **Rate Limiting e WAF:** Limitação de taxa por IP/usuário nos endpoints que acionam LLMs (`/api/v1/copilot/ask`, `/api/v1/reports/pdf`) para prevenção de *Denial of Wallet*.

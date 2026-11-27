@@ -43,11 +43,39 @@ def test_auth_context_resolution():
     assert ctx2.user_id == "user_token_12"
     assert ctx2.is_authenticated is True
 
-    # 3. Com X-User-ID explícito
+    # 3. Com X-User-ID explícito (modo não-estrito)
     ctx3 = get_auth_context(authorization="Bearer abc", x_user_id="custom-uuid-999")
     assert ctx3.user_id == "custom-uuid-999"
     assert ctx3.access_token == "abc"
     assert ctx3.is_authenticated is True
+
+    # 4. Modo estrito (API_AUTH_STRICT=1): exige Bearer JWT válido via Supabase Auth
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+
+    with patch.dict("os.environ", {"API_AUTH_STRICT": "1"}):
+        with pytest.raises(HTTPException) as exc_missing:
+            get_auth_context(authorization=None, x_user_id="spoofed-id")
+        assert exc_missing.value.status_code == 401
+
+        mock_sb_ok = MagicMock()
+        mock_sb_ok.auth.get_user.return_value = SimpleNamespace(user=SimpleNamespace(id="real-jwt-uid"))
+        with patch("src.api.dependencies.get_supabase", return_value=mock_sb_ok):
+            ctx_strict = get_auth_context(authorization="Bearer real_jwt_token", x_user_id="spoofed-id")
+            assert ctx_strict.user_id == "real-jwt-uid"
+            assert ctx_strict.is_authenticated is True
+
+        mock_sb_empty = MagicMock()
+        mock_sb_empty.auth.get_user.return_value = SimpleNamespace(user=None)
+        with patch("src.api.dependencies.get_supabase", return_value=mock_sb_empty):
+            with pytest.raises(HTTPException) as exc_invalid:
+                get_auth_context(authorization="Bearer bad_jwt", x_user_id=None)
+            assert exc_invalid.value.status_code == 401
+
+        with patch("src.api.dependencies.get_supabase", side_effect=RuntimeError("Auth down")):
+            with pytest.raises(HTTPException) as exc_err:
+                get_auth_context(authorization="Bearer any_jwt", x_user_id=None)
+            assert exc_err.value.status_code == 401
 
 
 # ── 3. PREDICT & XAI ENDPOINTS ────────────────────────────────────────────────
@@ -263,6 +291,19 @@ def test_iot_telemetry_ingestion():
     poisoned_payload["readings"][0]["soil_temperature_celsius"] = 999.0
     res_poison = client.post("/api/v1/telemetry/iot", json=poisoned_payload)
     assert res_poison.status_code == 422
+
+    # 5. Autenticação M2M via X-IoT-API-Key quando IOT_API_KEY está configurada
+    with patch.dict("os.environ", {"IOT_API_KEY": "segredo-iot-gw"}):
+        res_unauth = client.post("/api/v1/telemetry/iot", json=telemetry_payload)
+        assert res_unauth.status_code == 401
+
+        with patch("src.api.routers.telemetry.upload_iot_telemetry_to_azure", return_value=mock_upload_res):
+            res_auth = client.post(
+                "/api/v1/telemetry/iot",
+                json=telemetry_payload,
+                headers={"X-IoT-API-Key": "segredo-iot-gw"},
+            )
+            assert res_auth.status_code == 201
 
 
 # ── 6. PDF REPORT GENERATION ──────────────────────────────────────────────────
@@ -501,6 +542,10 @@ def test_get_job_status_endpoint():
     assert "status" in data
     assert "progress" in data
 
+    # 3. Outro usuário tentando consultar job privado -> 403 (Anti-IDOR)
+    res_forbidden = client.get(f"/api/v1/jobs/{job_id}", headers={"X-User-ID": "outro-usuario-intruder"})
+    assert res_forbidden.status_code == 403
+
 
 def test_cancel_job_endpoint():
     # 1. Cancelar job inexistente (404)
@@ -533,6 +578,14 @@ def test_cancel_job_endpoint():
     res_cancel_again = client.post(f"/api/v1/jobs/{job.job_id}/cancel")
     assert res_cancel_again.status_code == 400
     assert "Não é possível cancelar" in res_cancel_again.json()["detail"]
+
+    # 5. Outro usuário tentando cancelar job pertencente a outro tenant -> 403 (Anti-IDOR)
+    job3 = job_manager.submit_job(job_type="tenant_a_job", task_fn=slow_task, owner_user_id="tenant-a")
+    res_cancel_forbidden = client.post(
+        f"/api/v1/jobs/{job3.job_id}/cancel",
+        headers={"X-User-ID": "tenant-b"},
+    )
+    assert res_cancel_forbidden.status_code == 403
 
 
 def test_list_jobs_endpoint():

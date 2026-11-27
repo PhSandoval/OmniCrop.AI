@@ -50,6 +50,34 @@ def render_sidebar(today: dict, resultado: dict | None) -> None:
         st.page_link("pages/5_Configuracoes.py",         label="Configurações")
         st.page_link("pages/6_Assistente_de_Manejo.py", label="Assistente de Manejo")
 
+        # Link e aviso de contador de acessos exclusivos para o administrador
+        _curr_user = st.session_state.get("user")
+        _user_email = getattr(_curr_user, "email", None)
+        try:
+            from src.utils.analytics import is_admin, get_visit_stats
+            if is_admin(_user_email):
+                st.page_link("pages/7_Painel_de_Acessos.py", label="Painel de Acessos (Admin)")
+                if "_admin_visit_badge" not in st.session_state:
+                    try:
+                        _st = get_visit_stats(st.session_state.get("access_token"), limit=200)
+                        st.session_state["_admin_visit_badge"] = (
+                            _st["unique_sessions_today"],
+                            _st["unique_sessions_total"],
+                        )
+                    except Exception:
+                        st.session_state["_admin_visit_badge"] = None
+                _badge = st.session_state.get("_admin_visit_badge")
+                if _badge:
+                    _hoje, _total = _badge
+                    st.markdown(
+                        f'<div style="background:rgba(16,185,129,.12);border:1px solid rgba(105,240,174,.35);'
+                        f'border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:11px;color:#A7F3D0;">'
+                        f'<b>Acessos hoje:</b> {_hoje} · <b>Total único:</b> {_total}</div>',
+                        unsafe_allow_html=True,
+                    )
+        except Exception:
+            pass
+
         if st.button("Página Inicial", use_container_width=True):
             st.session_state['show_landing'] = True
             st.switch_page("app.py")

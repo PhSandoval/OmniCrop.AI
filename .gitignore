@@ -1,39 +1,43 @@
-# ── Ambientes Python ─────────────────────────────────────────────────────────
+# ── Ambientes Python e Testes ────────────────────────────────────────────────
 .venv/
+venv/
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*$py.class
 .pytest_cache/
 .coverage
 .coverage.*
+*.egg-info/
+dist/
+build/
 
-# ── Variáveis de ambiente e segredos ─────────────────────────────────────────
+# ── Variáveis de ambiente e segredos (NUNCA versionar) ───────────────────────
 .env
+.env.*
+!.env.example
 .streamlit/secrets.toml
 .streamlit/
 
-# ── Sistema operacional ───────────────────────────────────────────────────────
+# ── Caches de Modelos e Sistema Operacional ──────────────────────────────────
+.cache/
+src/models/.cache/
 .DS_Store
+**/.DS_Store
 Thumbs.db
 
-# ── Dados brutos e processados (pipeline ML) ─────────────────────────────────
+# ── Dados locais, Data Lake local e bancos SQLite ────────────────────────────
 data/raw/
 data/Raw/
 data/interim/
 data/processed/
 data/bronze/
+*.db
+*.sqlite*
 
-# ── Jupyter ───────────────────────────────────────────────────────────────────
+# ── Jupyter ──────────────────────────────────────────────────────────────────
 .ipynb_checkpoints/
 
-# ── Imagens soltas na raiz (ativos devem ficar em assets/) ───────────────────
+# ── Imagens soltas na raiz (ativos visuais ficam em src/ui/assets/ e docs/) ──
 /*.jpg
 /*.jpeg
 /*.png
-!assets/
-!assets/**
-
-# ── Cache e builds ────────────────────────────────────────────────────────────
-*.egg-info/
-dist/
-build/
