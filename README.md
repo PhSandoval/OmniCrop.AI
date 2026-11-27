@@ -1,7 +1,7 @@
 # 🌱 OmniCrop AI
 
 [![CI Status](https://github.com/PhSandoval/OmniCrop.AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PhSandoval/OmniCrop.AI/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/pytest-198%20passed-brightgreen?logo=pytest&logoColor=white)](https://github.com/PhSandoval/OmniCrop.AI/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/pytest-203%20passed-brightgreen?logo=pytest&logoColor=white)](https://github.com/PhSandoval/OmniCrop.AI/actions/workflows/ci.yml)
 [![Core Coverage](https://img.shields.io/badge/coverage-100.0%25%20core-brightgreen?logo=codecov&logoColor=white)](https://github.com/PhSandoval/OmniCrop.AI/actions/workflows/ci.yml)
 [![Security Policy](https://img.shields.io/badge/security-policy-blue?logo=shield&logoColor=white)](docs/SECURITY.md)
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -59,7 +59,7 @@ OmniCrop/
 │   ├── notebooks/               # Pesquisa exploratória e geoprocessamento
 │   └── prints/                  # Evidências visuais de cobertura de testes e motor de Data Drift
 │
-├── tests/                       # Pirâmide de Testes Automatizados (198 testes · 100.0% de cobertura)
+├── tests/                       # Pirâmide de Testes Automatizados (203 testes · 100.0% de cobertura)
 │   ├── unit/                    # 15 suítes unitárias (Modelos, XAI, Drift, Cache/Jobs, PDF, Geo, IoT, Auth)
 │   ├── integration/             # Contratos Pydantic, Azure Medallion, Supabase RLS e Endpoints FastAPI
 │   └── e2e/                     # Testes de interface com Streamlit AppTest
@@ -96,7 +96,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt && pip install -e ".[dev]"
 cp .env.example .env
 
-# 3. Validar segurança de pacotes e suíte de testes (198 testes · 100.0% cobertura)
+# 3. Validar segurança de pacotes e suíte de testes (203 testes · 100.0% cobertura)
 pip-audit -r requirements.txt --desc
 pytest --cov=src --cov=infra --cov-fail-under=100 -v
 
